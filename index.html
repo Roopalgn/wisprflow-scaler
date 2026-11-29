@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f5f2e9" />
+  <title>KAAMYAAD — Your work, remembered</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Kaamyaad home"><span class="brand-mark">क</span><span>kaamyaad<span class="brand-dot">.</span></span></a>
+      <div class="topbar-right"><span class="live-dot"></span><span class="local-label">Your private work memory</span><button id="demo-reset" class="quiet-button" type="button">Reset demo</button></div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy"><p class="eyebrow">YOUR BUSINESS, IN YOUR WORDS</p><h1>Good work deserves<br /><span>to be remembered.</span></h1><p class="hero-subtitle">A simple voice diary for every job, payment and return visit.</p></div>
+        <div class="date-chip"><span class="date-icon">◷</span><span id="today-label">Today</span></div>
+      </section>
+
+      <section class="workspace">
+        <div class="capture-column">
+          <article class="capture-card">
+            <div class="card-heading"><div><p class="eyebrow">QUICK NOTE</p><h2>What happened today?</h2></div><span class="voice-badge"><span class="tiny-wave">⌁</span> Voice first</span></div>
+            <p class="capture-hint">Say it naturally, like you’re telling a friend. I’ll keep the important details safe.</p>
+            <div class="mic-stage"><div class="mic-halo" id="mic-halo"><button id="mic-button" class="mic-button" type="button" aria-label="Start voice note"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8"></path></svg></button></div><div class="mic-caption" id="mic-caption">Tap to tell me about a job</div><div class="language-select"><span>Listening in</span><select id="language-select" aria-label="Speech recognition language"><option value="en-IN">English (India)</option><option value="hi-IN">हिन्दी</option><option value="kn-IN">ಕನ್ನಡ</option></select><span class="select-chevron">⌄</span></div></div>
+            <div id="voice-notice" class="voice-notice" role="status">Microphone access is needed for voice notes. You can still type a note below.</div>
+            <div class="divider"><span>OR TYPE A NOTE</span></div>
+            <form id="note-form" class="note-form"><label class="sr-only" for="note-input">Type what happened</label><textarea id="note-input" rows="2" placeholder="e.g. Visited Sharma in Indiranagar…"></textarea><button class="send-button" type="submit" aria-label="Prepare note">↑</button></form>
+            <p class="privacy-note"><span>♧</span> Only saved on this device</p>
+          </article>
+          <article id="draft-card" class="draft-card hidden" aria-live="polite"></article>
+          <article class="memory-note"><div class="memory-icon">✳</div><div><strong>A little less to carry in your head.</strong><p>Your notes stay here, ready when you need them.</p></div></article>
+        </div>
+
+        <aside class="history-column">
+          <div class="section-title"><div><p class="eyebrow">YOUR MEMORY</p><h2>Recent work</h2></div><span id="job-count" class="count-pill">0 jobs</span></div>
+          <div id="jobs-list" class="jobs-list"></div>
+          <div id="empty-state" class="empty-state"><div class="empty-illustration"><span>✳</span><i>⌁</i><b>₹</b></div><h3>Your story starts here.</h3><p>Save a voice note and your work will appear in this space.</p><button id="load-demo" class="text-button" type="button">Load a sample job <span>↗</span></button></div>
+          <article class="ask-card"><div class="ask-heading"><div class="ask-icon">✦</div><div><p class="eyebrow">ASK YOUR MEMORY</p><h3>Need to remember something?</h3></div></div><p class="ask-copy">Ask about a payment, a revisit or work you’ve done before.</p><div class="query-chips"><button type="button" data-query="Who still owes me money?">Who owes me?</button><button type="button" data-query="Who should I visit tomorrow?">Tomorrow's visits</button><button type="button" data-query="What work did I do for Sharma?">Past work</button></div><form id="query-form" class="query-form"><label class="sr-only" for="query-input">Ask your memory</label><input id="query-input" placeholder="Ask your memory…" /><button class="query-mic" id="query-mic" type="button" aria-label="Ask by voice">♩</button><button type="submit" aria-label="Ask question">↗</button></form><div id="answer-box" class="answer-box hidden" aria-live="polite"></div></article>
+          <p class="data-footnote"><span>▣</span> Your work history stays in this browser.</p>
+        </aside>
+      </section>
+    </main>
+    <footer><span>KAAMYAAD</span><span>A calmer way to keep up with work.</span><span class="footer-mark">ಬೆಂಗಳೂರು · भारत</span></footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
