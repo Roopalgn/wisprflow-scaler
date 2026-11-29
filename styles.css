@@ -63,6 +63,7 @@ body {
   color:var(--muted);
   font-size:12px
 }
+.app-language{display:flex;align-items:center;gap:3px;color:#8a897f;font-size:10px}.app-language select{border:0;background:transparent;color:#426247;font:600 10px var(--sans);cursor:pointer;outline:0}
 .live-dot {
   width:7px;
   height:7px;
@@ -302,6 +303,7 @@ body {
   text-align:center;
   margin:10px 0 0
 }
+.capture-preferences{display:flex;align-items:center;justify-content:space-between;margin-top:10px}.capture-preferences .privacy-note{margin:0}.voice-toggle{display:flex;align-items:center;gap:6px;color:#697466;font-size:9px;cursor:pointer}.voice-toggle input{position:absolute;opacity:0}.toggle-track{width:26px;height:15px;background:#cbd5c5;border-radius:20px;padding:2px;transition:.2s}.toggle-track span{display:block;width:11px;height:11px;background:#fff;border-radius:50%;transition:.2s}.voice-toggle input:checked + .toggle-track{background:#4d7b57}.voice-toggle input:checked + .toggle-track span{transform:translateX(11px)}
 .privacy-note span {
   font-size:12px;
   color:#82947b
@@ -479,6 +481,7 @@ body {
   border-radius:12px;
   padding:15px
 }
+.day-plan{margin-top:13px;border:1px solid #dfe8d9;background:#f7faf3;border-radius:12px;padding:14px 15px}.plan-top{display:flex;justify-content:space-between;align-items:center;gap:9px}.plan-title{font:700 13px var(--serif);margin:0}.plan-sub{font-size:9px;color:#7d8576;margin:4px 0 0}.plan-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:11px}.plan-stat{padding:9px 7px;border-radius:8px;background:#fffefa}.plan-stat strong{display:block;color:#305e43;font:700 15px var(--serif)}.plan-stat span{display:block;color:#81837a;font-size:8px;line-height:1.35;margin-top:2px}.plan-actions{display:flex;gap:6px;margin-top:10px}.plan-action{border:1px solid #dce4d6;background:#fffefa;color:#557252;border-radius:6px;padding:6px 8px;font:600 9px var(--sans);cursor:pointer}.job-actions{display:flex;gap:6px;margin-top:9px}.job-action{border:1px solid #e2e7da;background:#f8faf5;color:#557252;border-radius:6px;padding:5px 7px;font:600 9px var(--sans);cursor:pointer}.job-action.follow-done{color:#8a7660;background:#f9f5eb}
 .ask-heading {
   display:flex;
   align-items:center;
