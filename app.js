@@ -66,14 +66,15 @@ function parseJob(transcript) {
   const amounts = [...text.matchAll(/(?:₹|rs\.?\s*|rupees?\s*)([\d,]+)|\b([\d,]+)\s*(?:rupees?|rs\.?)/gi)].map(match => Number((match[1] || match[2]).replaceAll(',', ''))).filter(Number.isFinite);
   const receivedMatch = text.match(/(?:received|paid|got|collected)\s*(?:only\s*)?(?:₹|rs\.?\s*)?([\d,]+)/i);
   const received = receivedMatch ? Number(receivedMatch[1].replaceAll(',', '')) : null;
-  const partMatch = text.match(/\b(?:bring|with)\s+(?:(?:a|an|the)\s+)?(?:new\s+)?(?!one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b)([A-Z][\w-]+)\b/i);
+  const partMatch = text.match(/\b(?:bring|with|carry)\s+(?:(?:a|an|the)\s+)?(?:new\s+)?(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+)?([A-Z][\w-]+)\b/i);
   const workMatch = text.match(/\b(replaced|repaired|fixed|installed|serviced|cleaned|checked|changed)\s+(?:the\s+)?([^.,;]+?)(?=\s+(?:for|at|in|and|received|paid|got|collected|need|bring|tomorrow|next|yesterday|today)\b|[.,;]|$)/i);
   let total = amounts.find(amount => amount !== received) ?? amounts[0] ?? null;
   if (received !== null && amounts.length === 1 && amounts[0] === received) total = null;
   const followUp = explicitDate(text) || (/tomorrow|next day/i.test(text) ? tomorrowISO() : /today/i.test(text) ? toLocalISO(new Date()) : '');
-  const excluded = new Set(['a','an','new','mcb','wire','switch','part']);
-  const spare = partMatch && !excluded.has(partMatch[1].toLowerCase()) ? partMatch[1] : '';
   const workPerformed = workMatch ? `${workMatch[1]} ${workMatch[2]}`.trim() : '';
+  const workLower = workPerformed.toLowerCase();
+  const candidatePart = partMatch?.[1] || '';
+  const spare = candidatePart && !workLower.includes(candidatePart.toLowerCase()) ? candidatePart : '';
   return { customerName: customerMatch?.[1] || '', location: locationMatch?.[1]?.replace(/\s+(?:and|then)$/i, '') || '', workPerformed, totalAmount: total, amountReceived: received, spareParts: spare, followUpDate: followUp, sourceTranscript: text };
 }
 async function presentDraft(transcript) {
@@ -103,12 +104,14 @@ function renderDraft(transcript) {
   if (pendingJob.totalAmount === null) missing.push('total charge');
   if (pendingJob.amountReceived === null) missing.push('amount received (enter 0 if unpaid)');
   const balance = (Number(pendingJob.totalAmount) || 0) - (Number(pendingJob.amountReceived) || 0);
-  const summary = `I understood: ${pendingJob.customerName || 'customer not clear'}${pendingJob.location ? `, ${pendingJob.location}` : ''}; ${pendingJob.workPerformed || 'work not clear'}; total ${pendingJob.totalAmount === null ? 'not clear' : formatMoney(pendingJob.totalAmount)}; received ${pendingJob.amountReceived === null ? 'not clear' : formatMoney(pendingJob.amountReceived)}; ${pendingJob.totalAmount === null || pendingJob.amountReceived === null ? 'balance to confirm' : `${formatMoney(balance)} pending`}${pendingJob.spareParts ? `; bring ${pendingJob.spareParts}` : ''}${pendingJob.followUpDate ? `; return ${localDate(new Date(`${pendingJob.followUpDate}T12:00:00`))}` : ''}.`;
-  $('#draft-card').innerHTML = `<div class="draft-head"><p class="eyebrow">CHECK BEFORE SAVING</p><span class="count-pill">${missing.length ? 'Needs details' : 'Ready to confirm'}</span></div><div class="draft-fields">
+  const overpayment = pendingJob.totalAmount !== null && pendingJob.amountReceived !== null && Number(pendingJob.amountReceived) > Number(pendingJob.totalAmount);
+  const summary = `I understood: ${pendingJob.customerName || 'customer not clear'}${pendingJob.location ? `, ${pendingJob.location}` : ''}; ${pendingJob.workPerformed || 'work not clear'}; total ${pendingJob.totalAmount === null ? 'not clear' : formatMoney(pendingJob.totalAmount)}; received ${pendingJob.amountReceived === null ? 'not clear' : formatMoney(pendingJob.amountReceived)}; ${pendingJob.totalAmount === null || pendingJob.amountReceived === null ? 'balance to confirm' : overpayment ? `overpayment of ${formatMoney(-balance)}. Please correct the amounts.` : `${formatMoney(balance)} pending`}${pendingJob.spareParts ? `; bring ${pendingJob.spareParts}` : ''}${pendingJob.followUpDate ? `; return ${localDate(new Date(`${pendingJob.followUpDate}T12:00:00`))}` : ''}.`;
+  const blocked = missing.length || overpayment;
+  $('#draft-card').innerHTML = `<div class="draft-head"><p class="eyebrow">CHECK BEFORE SAVING</p><span class="count-pill">${blocked ? 'Needs attention' : 'Ready to confirm'}</span></div><div class="draft-fields">
     ${field('Customer', 'customerName', pendingJob.customerName)}${field('Location', 'location', pendingJob.location)}
     ${field('Work performed', 'workPerformed', pendingJob.workPerformed, true)}${field('Total charge (₹)', 'totalAmount', pendingJob.totalAmount ?? '')}${field('Received (₹)', 'amountReceived', pendingJob.amountReceived ?? '')}
     ${field('Part to bring', 'spareParts', pendingJob.spareParts)}${field('Return date (YYYY-MM-DD)', 'followUpDate', pendingJob.followUpDate)}
-    </div><p class="draft-summary">${escapeHtml(summary)} ${missing.length ? `<br><strong>Please fill in: ${escapeHtml(missing.join(', '))}.</strong>` : 'Should I save this job?'}</p><div class="draft-actions"><button class="cancel-draft" id="cancel-draft" type="button">Start over</button><button class="confirm-draft" id="confirm-draft" type="button" ${missing.length ? 'disabled style="opacity:.5;cursor:not-allowed"' : ''}>Confirm &amp; save</button></div>`;
+    </div><p class="draft-summary">${escapeHtml(summary)} ${missing.length ? `<br><strong>Please fill in: ${escapeHtml(missing.join(', '))}.</strong>` : overpayment ? '<br><strong>Amount received cannot exceed the total charge. Correct one of the amounts before saving.</strong>' : 'Should I save this job?'}</p><div class="draft-actions"><button class="cancel-draft" id="cancel-draft" type="button">Start over</button><button class="confirm-draft" id="confirm-draft" type="button" ${blocked ? 'disabled style="opacity:.5;cursor:not-allowed"' : ''}>Confirm &amp; save</button></div>`;
   $('#draft-card').classList.remove('hidden');
   $('#cancel-draft').addEventListener('click', clearDraft);
   $('#confirm-draft').addEventListener('click', saveDraft);
@@ -118,7 +121,7 @@ function renderDraft(transcript) {
     renderDraft(pendingJob.sourceTranscript);
   }));
   $('#draft-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  if (!missing.length) say(summary + ' Should I save this job?');
+  if (!blocked) say(summary + ' Should I save this job?');
   else say(`I heard ${transcript}. Please check the details and fill in ${missing.join(' and ')} before saving.`);
   $('#mic-caption').textContent = 'Tap to tell me about a job';
 }
