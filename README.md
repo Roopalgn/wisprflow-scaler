@@ -1,49 +1,96 @@
 # KAAMYAAD
 
-KAAMYAAD is a voice-first business memory for independent home-service technicians. Record a job by speaking, check the interpreted details, confirm before saving, then ask your saved work history about outstanding balances, follow-ups, or customer history.
+**Speak the job. Review it. Keep the history.**
+
+KAAMYAAD is a voice-first job notebook for independent home-service technicians. It turns a spoken or typed work note into an editable job record, asks the technician to confirm it before saving, and retrieves payment and return-visit details from the saved records.
+
+It is a browser-based prototype built with vanilla JavaScript and Node.js. Job history stays in the browser profile on the device. There is no account, cloud sync, or server-side job database.
+
+## Screenshots
+
+### Job capture and recent work
+
+![KAAMYAAD job capture and recent work](docs/screenshots/kaamyaad-home.png)
+
+### Workday overview and saved-memory answers
+
+![KAAMYAAD workday overview and memory answer](docs/screenshots/memory-and-workday.png)
 
 ## Run with Docker
 
-Prerequisite: Docker Desktop with Compose.
+Install and start Docker Desktop, then from the project folder run:
 
 ```sh
 docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Stop with `Ctrl+C`; use `docker compose down` to stop and remove the container. The app starts without an `.env` file or API key, using local extraction when Gemini is not configured.
+Open [http://localhost:3000](http://localhost:3000). Press `Ctrl+C` to stop the foreground run. To stop and remove the container later, run:
 
-To run without Docker, use Node 22 or newer:
+```sh
+docker compose down
+```
+
+The app starts without an API key. If Docker is already running in the background, use `docker compose up --build -d`.
+
+### Run with Node.js instead
+
+Use Node.js 22 or newer:
 
 ```sh
 npm start
 ```
 
-## Try the demo
+Then open [http://localhost:3000](http://localhost:3000).
 
-1. Open the app in a recent Chrome browser and allow microphone access.
-2. Choose English (India) or Hindi for speech recognition. The app interface can be shown in English or Hindi.
-3. Tap the microphone and say: “Visited Sharma's house in Indiranagar. Replaced the switchboard for 850 rupees. Received 500. Need to return tomorrow with a new MCB.”
-4. Review or correct the extracted fields, then confirm and save.
-5. Ask by voice or use a sample question: “Who still owes me money?”, “Who should I visit tomorrow?”, or “What work did I do for Sharma?”
+## Try the main workflow
 
-Use **Load a sample job** to see the retrieval flow without entering a note. **Reset demo** clears records stored in this browser.
+1. Open the app in a recent version of Chrome and allow microphone access if you want to speak.
+2. Choose **English (India)** or **Hindi** for speech recognition. The app interface can also be switched between English and Hindi.
+3. Record or type a note, for example: “Visited Sharma's house in Indiranagar. Replaced the switchboard for 850 rupees. Received 500. Need to return tomorrow with a new MCB.”
+4. Review and edit the extracted customer, location, work, payment, parts, and return-date fields.
+5. Choose **Confirm & save** only after the details look right.
+6. Ask a saved-record question, such as “Who still owes me money?”, “Who should I visit tomorrow?”, or “What work did I do for Sharma?”
 
-## What works
+Use **Load a sample job** to explore the workflow without recording a note. **Reset demo** clears all jobs stored by this app in the current browser profile.
 
-- Browser speech recognition with language choices for English (India) and Hindi where the browser supports them.
-- Optional server-side Gemini extraction for English, Hindi, and mixed-language notes. Set `GEMINI_API_KEY` in an untracked `.env` file to enable it. When Gemini is off or unavailable, the local parser remains available.
-- Editable confirmation, payment validation, and read-back using browser speech synthesis.
-- Confirmed jobs and original transcripts saved in browser local storage, retained across page refreshes and container restarts in the same browser profile.
-- Retrieval from saved records for balances, tomorrow's visits/parts, and customer work history.
-- A workday overview that combines money to collect, planned return visits, and parts to carry from saved records. A technician can mark a payment received or a return visit complete.
-- A copyable payment-reminder message for an unpaid job, ready to paste into WhatsApp or SMS.
-- Persistent interface language choices for English and Hindi, plus a switch that turns spoken read-back on or off.
-- No server-side database or account is required. Gemini is optional and needs an API key only when enabled.
+## What the prototype does
 
-## Limitations
+- Captures job notes with browser speech recognition or typed text.
+- Provides English (India) and Hindi speech options where the browser supports them.
+- Optionally sends a transcript to Gemini for structured extraction. If Gemini is not configured or unavailable, a local rule-based parser is used.
+- Shows extracted fields for review and editing before the user confirms saving.
+- Checks payment amounts and calculates the balance from the total charge and amount received.
+- Saves confirmed jobs and their original notes in the browser's local storage.
+- Answers payment, follow-up/parts, and customer-history questions from those saved records; it does not use an LLM to invent retrieval results.
+- Shows a workday overview and supports marking a payment as paid, marking a return visit complete, and copying a payment reminder for the user to send themselves.
+- Provides an **Export PDF** action. It opens a print-ready report of saved jobs; choose **Save as PDF** in the browser print dialog. The report includes job, payment, follow-up, and original-note details where available.
+- Provides a **Delete** action on each recent job. The app asks for confirmation before permanently removing that saved entry.
+- Lets the user turn spoken read-back on or off.
 
-Speech recognition is provided by the browser and may require internet access. Availability and accuracy vary by browser, language, accent, and network. Gemini sends transcripts to Google's API and requires internet access; usage may incur charges and availability may change. Review every extracted field before saving. Without a key, the local rule-based fallback is limited to common phrasing. Local storage is per browser profile/device and is not a synced or backed-up business database. Text entry is available as a recovery path when voice is unavailable.
+## Optional Gemini setup
 
-## Configuration
+Gemini is optional. Without it, the app still starts and uses its local extraction fallback.
 
-Copy `.env.example` to `.env` and add your own `GEMINI_API_KEY` to enable Gemini. Never commit `.env`. Set `GEMINI_MODEL` to override the default model if needed. No environment variables are required for local startup.
+1. Copy `.env.example` to `.env`.
+2. Add your own API key as `GEMINI_API_KEY` in `.env`.
+3. Restart the app. With Docker, run `docker compose up --build`.
+
+Never commit `.env` or share its key. Gemini extraction requires internet access, sends the transcript to Google's API, and may incur usage charges. Review every extracted value before saving. If Gemini cannot be used, the local parser remains available but understands fewer phrasings. The PDF is generated in the browser from saved records and does not require Gemini.
+
+## Data and limitations
+
+- Saved jobs live in local storage for the current browser profile. They are not synced between devices, and clearing browser data can remove them.
+- The PDF export is a manual copy, not an automatic backup service. KAAMYAAD does not currently import or restore exported files.
+- Browser speech recognition and speech synthesis vary by browser, language, network, and device. Voice recognition may need internet access; typed notes remain available.
+- Extracted details can be wrong. Check names, amounts, locations, parts, and dates before confirming a job.
+- The app prepares a payment reminder for copying; it does not send messages or schedule notifications.
+- The prototype does not provide user accounts, cloud synchronization, or a server-side business database.
+
+## Project files
+
+- `index.html` — app structure
+- `styles.css` — responsive visual design
+- `app.js` — voice and text capture, extraction flow, local records, retrieval, and print-ready PDF report
+- `server.js` — static app server and optional Gemini extraction endpoint
+- `docker-compose.yml`, `Dockerfile`, `nginx.conf` — container and deployment configuration
+- `docs/screenshots/` — screenshots shown above
