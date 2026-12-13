@@ -47,7 +47,7 @@ Then open [http://localhost:3000](http://localhost:3000).
 The repository includes Vercel Functions for `/api/config`, `/api/extract`, and `/api/transcribe`; the local `server.js` is used only when running the app with Node or Docker.
 
 1. In Vercel, choose **Add New → Project** and import the existing `Roopalgn/wisprflow-scaler` GitHub repository. Keep the project root at `./`.
-2. Use the **Other** framework preset. There is no build command or output folder to configure; the app's static files are in the repository root.
+2. Use the **Other** framework preset. There is no build command; the app's static output is the repository root. `vercel.json` pins these settings so browser files are served as static assets and only `/api` routes run as functions.
 3. Add `GEMINI_API_KEY` in Vercel's Environment Variables if you want Gemini extraction. `WISPRFLOW_API_KEY` is optional and enables the separate Wispr Flow transcription endpoint. Do not add either key to browser code or commit a `.env` file.
 4. Deploy. Later pushes to the connected production branch (`main` by default) create production deployments.
 
