@@ -42,6 +42,17 @@ npm start
 
 Then open [http://localhost:3000](http://localhost:3000).
 
+## Deploy with Vercel
+
+The repository includes Vercel Functions for `/api/config`, `/api/extract`, and `/api/transcribe`; the local `server.js` is used only when running the app with Node or Docker.
+
+1. In Vercel, choose **Add New → Project** and import the existing `Roopalgn/wisprflow-scaler` GitHub repository. Keep the project root at `./`.
+2. Use the **Other** framework preset. There is no build command or output folder to configure; the app's static files are in the repository root.
+3. Add `GEMINI_API_KEY` in Vercel's Environment Variables if you want Gemini extraction. `WISPRFLOW_API_KEY` is optional and enables the separate Wispr Flow transcription endpoint. Do not add either key to browser code or commit a `.env` file.
+4. Deploy. Later pushes to the connected production branch (`main` by default) create production deployments.
+
+The app can start without either key: typed notes, browser speech recognition, local extraction, saved-memory retrieval and PDF export remain available. Vercel Functions have a 4.5 MB request-body limit by default, so long Wispr Flow audio uploads may be rejected; browser speech recognition does not send audio to `/api/transcribe`.
+
 ## Try the main workflow
 
 1. Open the app in a recent version of Chrome and allow microphone access if you want to speak.

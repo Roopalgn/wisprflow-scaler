@@ -5,19 +5,20 @@ import { extname, join, normalize } from 'node:path';
 const root = process.cwd();
 const port = Number(process.env.PORT || 3000);
 const apiKey = process.env.GEMINI_API_KEY?.trim();
+const wisprApiKey = process.env.WISPRFLOW_API_KEY?.trim();
 const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-const mimeTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8' };
+const mimeTypes = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
 
 function sendJson(response, status, payload) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   response.end(JSON.stringify(payload));
 }
 
-async function readBody(request) {
+async function readBody(request, limit = 20_000) {
   let body = '';
   for await (const chunk of request) {
     body += chunk;
-    if (body.length > 20_000) throw new Error('Request is too large.');
+    if (body.length > limit) throw new Error('Request is too large.');
   }
   return JSON.parse(body || '{}');
 }
@@ -66,7 +67,34 @@ function sendJsonError(message) {
 createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
   if (request.method === 'GET' && url.pathname === '/api/config') {
-    return sendJson(response, 200, { geminiEnabled: Boolean(apiKey), model: apiKey ? model : null });
+    return sendJson(response, 200, { geminiEnabled: Boolean(apiKey), wisprEnabled: Boolean(wisprApiKey), model: apiKey ? model : null });
+  }
+  if (request.method === 'POST' && url.pathname === '/api/transcribe') {
+    if (!wisprApiKey) return sendJson(response, 503, { error: 'Wispr Flow is not configured. Add WISPRFLOW_API_KEY to your local .env file.' });
+    try {
+      const body = await readBody(request, 18_000_000);
+      if (typeof body.audio !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(body.audio) || body.audio.length > 17_000_000) {
+        return sendJson(response, 400, { error: 'Audio must be a valid base64 WAV recording under 6 minutes.' });
+      }
+      const language = body.language === 'hi-IN' ? 'hi' : 'en';
+      const result = await fetch('https://api.wisprflow.ai/api', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${wisprApiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ audio: body.audio, language: [language], context: { app: { name: 'KAAMYAAD', type: 'other' }, dictionary_context: ['KAAMYAAD', 'Indiranagar', 'Jayanagar', 'Bengaluru', 'plumber', 'electrician'] } }),
+        signal: AbortSignal.timeout(90_000)
+      });
+      if (!result.ok) {
+        console.error('Wispr transcription failed:', result.status);
+        return sendJson(response, 502, { error: 'Wispr Flow could not transcribe this recording. Please try again or use browser voice input.' });
+      }
+      const payload = await result.json();
+      const transcript = typeof payload.text === 'string' ? payload.text.trim() : '';
+      if (!transcript) return sendJson(response, 502, { error: 'Wispr Flow returned an empty transcript. Please try again.' });
+      return sendJson(response, 200, { transcript, detectedLanguage: payload.detected_language || language });
+    } catch (error) {
+      console.error('Wispr transcription request failed:', error.message);
+      return sendJson(response, error.message === 'Request is too large.' ? 413 : 502, { error: error.message === 'Request is too large.' ? 'Recording is too large. Keep notes under 6 minutes.' : 'Wispr Flow could not be reached. Check your connection and try again.' });
+    }
   }
   if (request.method === 'POST' && url.pathname === '/api/extract') {
     try {
