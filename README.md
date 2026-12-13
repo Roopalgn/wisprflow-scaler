@@ -57,7 +57,8 @@ Use **Load a sample job** to explore the workflow without recording a note. **Re
 
 - Captures job notes with browser speech recognition or typed text.
 - Provides English (India) and Hindi speech options where the browser supports them.
-- Optionally sends a transcript to Gemini for structured extraction. If Gemini is not configured or unavailable, a local rule-based parser is used.
+- Sends transcripts to Gemini for structured extraction when an API key is configured. Speech-to-text is provided by the browser; Gemini does not recognize microphone audio directly. When Gemini is unavailable, a limited local parser is used as a fallback.
+- Asks spoken follow-up questions for missing required fields and accepts spoken save/cancel responses when browser speech recognition and speech synthesis are available. The editable review and buttons remain available as fallbacks.
 - Shows extracted fields for review and editing before the user confirms saving.
 - Checks payment amounts and calculates the balance from the total charge and amount received.
 - Saves confirmed jobs and their original notes in the browser's local storage.
@@ -69,13 +70,13 @@ Use **Load a sample job** to explore the workflow without recording a note. **Re
 
 ## Optional Gemini setup
 
-Gemini is optional. Without it, the app still starts and uses its local extraction fallback.
+Gemini is optional for startup. When configured, it is the primary job-field extractor. Without a key, the app starts and uses a limited local parser; this fallback is not equivalent to Gemini and should not be described as reliable general Hindi extraction.
 
 1. Copy `.env.example` to `.env`.
 2. Add your own API key as `GEMINI_API_KEY` in `.env`.
 3. Restart the app. With Docker, run `docker compose up --build`.
 
-Never commit `.env` or share its key. Gemini extraction requires internet access, sends the transcript to Google's API, and may incur usage charges. Review every extracted value before saving. If Gemini cannot be used, the local parser remains available but understands fewer phrasings. The PDF is generated in the browser from saved records and does not require Gemini.
+Never commit `.env` or share its key. Gemini extraction requires internet access, sends the transcript to Google's API, and may incur usage charges. Review every extracted value before saving. The local fallback recognizes only a limited set of common English and Hindi forms. The PDF is generated in the browser from saved records and does not require Gemini.
 
 ## Data and limitations
 

@@ -3,6 +3,8 @@ const recognitionSupported = 'SpeechRecognition' in window || 'webkitSpeechRecog
 const $ = (selector) => document.querySelector(selector);
 let jobs = readJobs();
 let pendingJob = null;
+let clarifyFields = [];
+let clarifyIndex = 0;
 let recognition = null;
 let listeningMode = 'note';
 let geminiEnabled = false;
@@ -93,23 +95,25 @@ function explicitDate(text) {
   return date.getFullYear() === year && date.getMonth() === month && date.getDate() === day ? toLocalISO(date) : '';
 }
 function parseJob(transcript) {
-  const text = transcript.trim();
-  const customerMatch = text.match(/\bvisited\s+(?:mr\.?\s+|mrs\.?\s+|ms\.?\s+)?([A-Z][\w'-]+(?:\s+[A-Z][\w'-]+)?)(?:'s)?/i)
+  const text = String(transcript).trim().replace(/[०-९]/g, digit => String('०१२३४५६७८९'.indexOf(digit)));
+  const customerMatch = text.match(/\bvisited\s+(?:mr\.?\s+|mrs\.?\s+|ms\.?\s+)?([A-Z][\w'-]+(?:\s+[A-Z][\w'-]+)?)(?:'s)?(?=\s+(?:house|home|in|at|with|and|for)\b|[,.]|$)/i)
     || text.match(/\bcustomer\s+([A-Z][\w'-]+)/i);
   const locationMatch = text.match(/\b(?:in|at)\s+([A-Z][\w'-]+(?:\s+(?!and\b|then\b|with\b|for\b|to\b)[A-Z][\w'-]+){0,2})/i);
-  const amounts = [...text.matchAll(/(?:₹|rs\.?\s*|rupees?\s*)([\d,]+)|\b([\d,]+)\s*(?:rupees?|rs\.?)/gi)].map(match => Number((match[1] || match[2]).replaceAll(',', ''))).filter(Number.isFinite);
+  const amounts = [...text.matchAll(/(?:₹|rs\.?\s*|rupees?|rupaye|रुपये?\s*)([\d,]+)|\b([\d,]+)\s*(?:rupees?|rs\.?|rupaye|रुपये?)/gi)].map(match => Number((match[1] || match[2]).replaceAll(',', ''))).filter(Number.isFinite);
   const receivedMatch = text.match(/(?:received|paid|got|collected)\s*(?:only\s*)?(?:₹|rs\.?\s*)?([\d,]+)/i);
   const received = receivedMatch ? Number(receivedMatch[1].replaceAll(',', '')) : null;
-  const partMatch = text.match(/\b(?:bring|with|carry)\s+(?:(?:a|an|the)\s+)?(?:new\s+)?(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+)?([A-Z][\w-]+)\b/i);
-  const workMatch = text.match(/\b(replaced|repaired|fixed|installed|serviced|cleaned|checked|changed)\s+(?:the\s+)?([^.,;]+?)(?=\s+(?:for|at|in|and|received|paid|got|collected|need|bring|tomorrow|next|yesterday|today)\b|[.,;]|$)/i);
-  let total = amounts.find(amount => amount !== received) ?? amounts[0] ?? null;
+  const partMatch = text.match(/\b(?:bring|carry)\s+(?:(?:a|an|the)\s+)?(?:new\s+)?(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+)?([A-Z][\w-]+)\b/i) || text.match(/\bwith\s+(?:a|an|the|new\s+)?(MCB|wire|switch|fuse|capacitor|tap|valve)\b/i);
+  const workMatch = text.match(/\b(replaced|repaired|fixed|installed|serviced|cleaned|checked|changed|बदला|लगाया|ठीक किया)\s+(?:the\s+)?([^.,;]+?)(?=\s+(?:for|at|in|and|received|paid|got|collected|need|bring|tomorrow|next|yesterday|today|कुल|मिले|कल|रुपये)\b|[.,;]|$)/i);
+  const quoteOnly = /\b(?:quoted|quote|estimate|estimated)\b/i.test(text);
+  const contextualTotal = text.match(/\b(?:total|charge|bill)(?:\s+(?:is|was))?\s*(?:₹|rs\.?\s*)?([\d,]+)/i) || text.match(/\bfor\s+(?:₹|rs\.?\s*)?([\d,]+)(?=\s*(?:[.,;]|$|rupees?|rs\.?))/i);
+  let total = quoteOnly ? null : amounts.find(amount => amount !== received) ?? (contextualTotal ? Number(contextualTotal[1].replaceAll(',', '')) : null) ?? amounts[0] ?? null;
   if (received !== null && amounts.length === 1 && amounts[0] === received) total = null;
-  const followUp = explicitDate(text) || (/tomorrow|next day/i.test(text) ? tomorrowISO() : /today/i.test(text) ? toLocalISO(new Date()) : '');
+  const followUp = explicitDate(text) || (/tomorrow|next day|\bkal\b|कल/i.test(text) ? tomorrowISO() : /day after tomorrow|parso|परसों/i.test(text) ? (() => { const d = new Date(); d.setDate(d.getDate() + 2); return toLocalISO(d); })() : /today|आज/i.test(text) ? toLocalISO(new Date()) : '');
   const workPerformed = workMatch ? `${workMatch[1]} ${workMatch[2]}`.trim() : '';
   const workLower = workPerformed.toLowerCase();
   const candidatePart = partMatch?.[1] || '';
   const spare = candidatePart && !workLower.includes(candidatePart.toLowerCase()) ? candidatePart : '';
-  return { customerName: customerMatch?.[1] || '', location: locationMatch?.[1]?.replace(/\s+(?:and|then)$/i, '') || '', workPerformed, totalAmount: total, amountReceived: received, spareParts: spare, followUpDate: followUp, sourceTranscript: text };
+  return { customerName: customerMatch?.[1]?.replace(/'s$/i, '').trim() || '', location: locationMatch?.[1]?.replace(/\s+(?:and|then)$/i, '') || '', workPerformed, totalAmount: total, amountReceived: received, spareParts: spare ? [spare] : [], followUpDate: followUp, sourceTranscript: text };
 }
 async function presentDraft(transcript) {
   $('#voice-stage').dataset.state = 'processing';
@@ -123,6 +127,7 @@ async function presentDraft(transcript) {
       });
       if (!response.ok) throw new Error('Gemini is unavailable right now.');
       pendingJob = await response.json();
+      pendingJob.spareParts = Array.isArray(pendingJob.spareParts) ? pendingJob.spareParts.flat(Infinity).filter(Boolean).map(String) : pendingJob.spareParts ? [String(pendingJob.spareParts)] : [];
     } catch {
       pendingJob = parseJob(transcript);
       showNotice('Gemini could not be reached. I used the local extractor instead. Please check every field.');
@@ -131,7 +136,9 @@ async function presentDraft(transcript) {
     pendingJob = parseJob(transcript);
   }
   $('#voice-stage').dataset.state = 'review';
-  return renderDraft(transcript);
+  const card = renderDraft(transcript);
+  if (readBackEnabled && recognitionSupported) startVoiceClarification();
+  return card;
 }
 function renderDraft(transcript) {
   const missing = [];
@@ -157,9 +164,42 @@ function renderDraft(transcript) {
     renderDraft(pendingJob.sourceTranscript);
   }));
   $('#draft-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  if (!blocked) say(summary + ' Should I save this job?');
-  else say(`I heard ${transcript}. Please check the details and fill in ${missing.join(' and ')} before saving.`);
   $('#mic-caption').textContent = 'Tap to tell me about a job';
+}
+function startVoiceClarification() {
+  if (!pendingJob || !recognitionSupported) return;
+  const hindi = $('#language-select').value === 'hi-IN';
+  clarifyFields = [
+    ['customerName', !pendingJob.customerName, hindi ? 'ग्राहक का नाम क्या है?' : 'Who was the customer?'],
+    ['workPerformed', !pendingJob.workPerformed, hindi ? 'आपने क्या काम किया?' : 'What work did you do?'],
+    ['totalAmount', pendingJob.totalAmount == null, hindi ? 'कुल शुल्क कितना था?' : 'What was the total charge?'],
+    ['amountReceived', pendingJob.amountReceived == null, hindi ? 'ग्राहक ने कितने रुपये दिए?' : 'How much did the customer pay?']
+  ].filter(item => item[1]).map(([key, , prompt]) => ({ key, prompt }));
+  clarifyIndex = 0;
+  if (clarifyFields.length) askNextClarification();
+  else askVoiceConfirmation();
+}
+function askNextClarification() {
+  if (clarifyIndex >= clarifyFields.length) return askVoiceConfirmation();
+  const item = clarifyFields[clarifyIndex];
+  $('#mic-caption').textContent = item.prompt;
+  if ('speechSynthesis' in window && readBackEnabled) {
+    const utterance = new SpeechSynthesisUtterance(item.prompt);
+    utterance.lang = $('#language-select').value;
+    utterance.onend = () => startRecognition('clarification');
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
+  } else startRecognition('clarification');
+}
+function askVoiceConfirmation() {
+  const summary = $('#language-select').value === 'hi-IN'
+    ? `मैंने समझा: ${pendingJob.customerName}, ${pendingJob.workPerformed}; कुल ${formatMoney(pendingJob.totalAmount)}, मिले ${formatMoney(pendingJob.amountReceived)}। सेव कहें या रद्द कहें।`
+    : `I understood ${pendingJob.customerName}, ${pendingJob.workPerformed}; total ${formatMoney(pendingJob.totalAmount)}, received ${formatMoney(pendingJob.amountReceived)}. Say save to confirm, or cancel to discard.`;
+  if ('speechSynthesis' in window && readBackEnabled) {
+    const utterance = new SpeechSynthesisUtterance(summary);
+    utterance.lang = $('#language-select').value;
+    utterance.onend = () => startRecognition('confirmation');
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(utterance);
+  }
 }
 function field(label, key, value, wide = false) { return `<div class="field ${wide ? 'wide' : ''}"><label>${escapeHtml(label.toUpperCase())}</label><input data-field="${key}" value="${escapeHtml(value)}" /></div>`; }
 function clearDraft() { pendingJob = null; $('#draft-card').classList.add('hidden'); $('#draft-card').innerHTML = ''; }
@@ -167,7 +207,8 @@ function saveDraft() {
   if (!pendingJob || pendingJob.totalAmount === null || pendingJob.amountReceived === null || !pendingJob.customerName || !pendingJob.workPerformed) return;
   const total = Number(pendingJob.totalAmount); const received = Number(pendingJob.amountReceived);
   if (total < 0 || received < 0 || received > total) { say('Please check the payment amounts before saving.'); return; }
-  const job = { ...pendingJob, totalAmount: total, amountReceived: received, balance: total - received, spareParts: pendingJob.spareParts ? [pendingJob.spareParts] : [], followUpStatus: 'pending', id: crypto.randomUUID(), createdAt: new Date().toISOString() };
+  const parts = (Array.isArray(pendingJob.spareParts) ? pendingJob.spareParts.flat(Infinity) : [pendingJob.spareParts]).filter(Boolean).map(String);
+  const job = { ...pendingJob, totalAmount: total, amountReceived: received, balance: total - received, spareParts: [...new Set(parts)], followUpStatus: 'pending', id: crypto.randomUUID(), createdAt: new Date().toISOString() };
   jobs.unshift(job); persist(); renderJobs(); clearDraft();
   document.body.classList.add('job-saved');
   window.setTimeout(() => document.body.classList.remove('job-saved'), 1200);
@@ -180,9 +221,28 @@ function startRecognition(mode) {
   const Engine = window.SpeechRecognition || window.webkitSpeechRecognition;
   recognition = new Engine(); recognition.lang = $('#language-select').value; recognition.interimResults = false; recognition.maxAlternatives = 1;
   recognition.onstart = () => { $('#mic-halo').classList.add('listening'); $('#voice-stage').dataset.state = 'listening'; $('#mic-caption').textContent = mode === 'query' ? 'Listening to your question…' : 'Listening… tap to finish'; $('#mic-button').setAttribute('aria-label', 'Stop listening'); startAudioVisualization(); };
-  recognition.onresult = (event) => { const transcript = event.results[0][0].transcript.trim(); if (mode === 'query') { $('#query-input').value = transcript; answerQuery(transcript); } else { $('#note-input').value = transcript; presentDraft(transcript); } };
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript.trim();
+    if (mode === 'query') { $('#query-input').value = transcript; answerQuery(transcript); }
+    else if (mode === 'clarification') {
+      const item = clarifyFields[clarifyIndex];
+      if (item && pendingJob) {
+        if (item.key === 'totalAmount' || item.key === 'amountReceived') {
+          const numeric = normalizeHindiNumbers(transcript).match(/[\d,]+/);
+          if (numeric) pendingJob[item.key] = Number(numeric[0].replaceAll(',', ''));
+        } else pendingJob[item.key] = transcript;
+        clarifyIndex++;
+        renderDraft(pendingJob.sourceTranscript);
+      }
+    } else if (mode === 'confirmation') {
+      const reply = transcript.toLowerCase();
+      if (/\b(save|yes|confirm|haan|han|हाँ|ठीक|सेव|बचत)\b/.test(reply)) saveDraft();
+      else if (/\b(cancel|no|nahi|नहीं|रद्द)\b/.test(reply)) clearDraft();
+      else showNotice('Say save to confirm, or cancel to discard.');
+    } else { $('#note-input').value = transcript; presentDraft(transcript); }
+  };
   recognition.onerror = (event) => { const reason = event.error === 'not-allowed' ? 'Microphone permission was blocked. Allow access in your browser settings, then try again.' : 'I couldn’t hear that clearly. Check your connection and try again, or type a note below.'; showNotice(reason); $('#mic-caption').textContent = 'Tap to try again'; };
-  recognition.onend = () => { $('#mic-halo').classList.remove('listening'); $('#voice-stage').dataset.state = 'idle'; stopAudioVisualization(); if ($('#mic-caption').textContent.startsWith('Listening')) $('#mic-caption').textContent = 'Tap to tell me about a job'; $('#mic-button').setAttribute('aria-label', 'Start voice note'); recognition = null; };
+  recognition.onend = () => { $('#mic-halo').classList.remove('listening'); $('#voice-stage').dataset.state = 'idle'; stopAudioVisualization(); if ($('#mic-caption').textContent.startsWith('Listening')) $('#mic-caption').textContent = 'Tap to tell me about a job'; $('#mic-button').setAttribute('aria-label', 'Start voice note'); recognition = null; if (mode === 'clarification') askNextClarification(); };
   try { recognition.start(); } catch { showNotice('Voice recognition could not start. Please try again.'); }
 }
 function showNotice(text) { const notice = $('#voice-notice'); notice.textContent = text; notice.classList.add('show'); }
@@ -221,10 +281,16 @@ function answerQuery(query) {
     const allParts = /part|bring|ले जाना/.test(q) && !/tomorrow|कल/.test(q);
     const records = jobs.filter(job => job.followUpStatus === 'pending' && job.followUpDate && (allParts || job.followUpDate === tomorrowISO()));
     answer = { kind: 'visits', records, summary: records.length ? `${records.length} return visit${records.length === 1 ? '' : 's'} ${allParts ? 'with saved follow-up details' : 'saved for tomorrow'}.` : `No ${allParts ? 'pending follow-up visits' : 'follow-up visits saved for tomorrow'} in your saved jobs.` };
-  } else if (/what work|work.*(?:do|did)|history|repair|customer|शर्मा/.test(q)) {
-    const customer = jobs.map(job => job.customerName).find(name => q.includes(name.toLowerCase()));
-    const records = (customer ? jobs.filter(job => job.customerName.toLowerCase() === customer.toLowerCase()) : jobs).slice().sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-    answer = { kind: 'history', customer, records, summary: records.length ? `${records.length} saved job${records.length === 1 ? '' : 's'}${customer ? ` for ${customer}` : ''}.` : `I don’t have any saved work${customer ? ` for ${customer}` : ''} yet.` };
+  } else if (/what work|work.*(?:do|did)|history|repair|customer|शर्मा|किस काम|क्या काम/.test(q)) {
+    const normalizeName = value => String(value).toLowerCase().replace(/'s\b/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\b(?:mr|mrs|ms|ji|house|home)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const customer = jobs.map(job => job.customerName).find(name => {
+      const canonical = normalizeName(name);
+      const asked = normalizeName(q);
+      return canonical && (asked.includes(canonical) || asked.split(' ').includes(canonical));
+    });
+    const asksAll = /all jobs|all work|every customer|sabhi kaam|सभी काम/.test(q);
+    const records = (customer ? jobs.filter(job => job.customerName.toLowerCase() === customer.toLowerCase()) : asksAll ? jobs : []).slice().sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    answer = { kind: 'history', customer, records, summary: records.length ? `${records.length} saved job${records.length === 1 ? '' : 's'}${customer ? ` for ${customer}` : ''}.` : customer ? `I don’t have any saved work for ${customer} yet.` : 'I could not match that customer. Please check the name and ask again.' };
   } else {
     answer = { kind: 'help', records: [], summary: 'Try asking who owes you money, which customers to visit tomorrow, what parts to bring, or what work you did for a customer.' };
   }
